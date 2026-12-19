@@ -1,0 +1,37 @@
+# Прогоняет Playwright-тесты на каждый пуш и пулл-реквест,
+# а раз в сутки — проверяет живой сайт dikarev.site.
+name: Playwright
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 6 * * *'   # каждый день в 10:17 по Тбилиси
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Тесты локальной копии
+        if: github.event_name != 'schedule'
+        run: npx playwright test
+      - name: Тесты живого сайта
+        if: github.event_name == 'schedule'
+        run: npx playwright test
+        env:
+          BASE_URL: https://dikarev.site
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
